@@ -1,9 +1,9 @@
 
-DEPS := lib/tinyradix.h lib/tinycli.h lib/tinymap.h lib/fatrack.h lib/pstrack.h
-DEPS += pm.h main/db.c
+DEPS := lib/tinyradix.h lib/tinycli.h lib/tinymap.h lib/fatrack.h lib/pstrack.h lib/pm.h
+DEPS += db.c
 
-OBJS := lib/tinyradix.o lib/tinycli.o lib/tinymap.o lib/fatrack.o lib/pstrack.o
-OBJS += pm.o main.o
+OBJS := lib/tinyradix.o lib/tinycli.o lib/tinymap.o lib/fatrack.o lib/pstrack.o lib/pm.o
+OBJS += main.o
 
 OUT ?= fam
 

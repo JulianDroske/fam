@@ -4,7 +4,7 @@
 #include "stddef.h"
 #include "limits.h"
 
-#include "lib/tinymap.h"
+#include "tinymap.h"
 
 #define PM_NAME_MAX 256
 

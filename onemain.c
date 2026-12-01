@@ -8,5 +8,6 @@
 #include "lib/pstrack.c"
 #include "lib/fatrack.c"
 
-#include "pm.c"
+#include "lib/pm.c"
+
 #include "main.c"

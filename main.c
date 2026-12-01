@@ -20,9 +20,9 @@
 #include "lib/fatrack.h"
 #include "lib/pstrack.h"
 
-#include "pm.h"
+#include "lib/pm.h"
 
-#include "main/db.c"
+#include "db.c"
 
 int check_file_exist(int *exist, const char *pathname) {
   struct stat stat;
