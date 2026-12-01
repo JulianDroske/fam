@@ -225,6 +225,16 @@ int db_eval(sqlite3 *db, const char *sql, const char *spec, ...) {
   return has_row;
 }
 
+/* transactions */
+
+int db_begin(sqlite3 *db) {
+  return sqlite3_exec(db, "begin transaction;", NULL, NULL, NULL) == SQLITE_OK;
+}
+
+int db_end(sqlite3 *db) {
+  return sqlite3_exec(db, "end transaction;", NULL, NULL, NULL) == SQLITE_OK;
+}
+
 // int db_has_file(sqlite3 *db, const char *pathname) {
 //   return db_eval_int_bystr("select count(file_path) from file where file_path = ? limit 1;", pathname) > 0;
 // }
@@ -275,12 +285,18 @@ int db_set_pkg_ignored(sqlite3 *db, int pkg_id, int ignored) {
   return db_eval_int(db, "update pkg set pkg_ignored = ?2 where pkg_id = ?1 returning pkg_id;", "ii", pkg_id, ignored);
 }
 
+/* an automatic transaction will be triggered */
+/*
+  from SQLite:
+  Any command that accesses the database will automatically start a
+  transaction if one is not already in effect. Automatically started
+  transactions are committed when the last SQL statement finishes.
+*/
 int db_del_pkg_updateexe(sqlite3 *db, int pkg_id) {
   return db_eval_int(db,
-    "begin delpkg;"
-    "  update exe set pkg_id = NULL where pkg_id = ?1;"
-    "  delete from pkg where pkg_id = ?1;"
-    "commit delpkg;", "i", pkg_id);
+    "update exe set pkg_id = NULL where pkg_id = ?1;"
+    "delete from pkg where pkg_id = ?1;",
+    "i", pkg_id);
 }
 
 /* exe */
@@ -333,10 +349,9 @@ int db_set_exe_pkg(sqlite3 *db, int exe_id, int pkg_id) {
 
 int db_del_exefile_byexe(sqlite3 *db, int exe_id) {
   return db_eval_int(db,
-    "begin delexe;"
-    "  delete from file where exe_id_create = ?1 or exe_id_delete = ?1;"
-    "  delete from exe where exe_id = ?1 returning exe_id;"
-    "commit delexe;", "i", exe_id);
+    "delete from file where exe_id_create = ?1 or exe_id_delete = ?1;"
+    "delete from exe where exe_id = ?1 returning exe_id;",
+    "i", exe_id);
 }
 
 int db_del_exefile_byexepath(sqlite3 *db, const char *pathname) {
