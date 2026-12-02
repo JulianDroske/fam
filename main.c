@@ -708,7 +708,7 @@ int main_forget(int argc, const char **argv) {
 }
 
 int main_update_pkgs(sqlite3 *db, struct pm *pm, struct tinymap *pkg_map) {
-  if (!pm || !tinymap_len(pkg_map)) return 0;
+  if (!pm || !tinymap_len(pkg_map)) return 1;
 
   if (!pm->checkpkgs(pkg_map)) {
     main_log("failed to query package status");
@@ -725,7 +725,7 @@ int main_update_pkgs(sqlite3 *db, struct pm *pm, struct tinymap *pkg_map) {
       main_log("failed to set status of package %.*s", (int) len, key);
   }
 
-  return 1;
+  return 0;
 }
 
 int main_update(int argc, const char **argv) {

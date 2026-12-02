@@ -142,7 +142,7 @@ const char *db_initsql =
   "  file_exist boolean not null,"
   "  exe_id_delete integer,"
   "  file_time_delete integer);"
-  "pragma journal_mode=WAL;";
+  "pragma journal_mode = WAL;";
 
 int db_close(sqlite3 *db) {
   return sqlite3_close_v2(db) == SQLITE_OK;
