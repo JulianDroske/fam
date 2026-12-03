@@ -2,13 +2,24 @@
 #include "string.h"
 #include "stdint.h"
 #include "stdarg.h"
-#include "sqlite3.h"
+#include "time.h"
 
 #include "sys/stat.h"
 #include "linux/limits.h"
 
+#include "sqlite3.h"
+
 void db_sqlite3_logger(void *p, int code, const char *msg) {
   fprintf(stderr, "sqlite3: %s (%d)\n", msg, code);
+}
+
+int db_sqlite3_handle_busy(void *userdata, int count) {
+  if (count >= 10) return 0;
+  /* 200 - 999 ms */
+  long int ms = 200 + rand() % 800;
+  struct timespec ts = { .tv_nsec = ms * 1000000L };
+  nanosleep(&ts, NULL);
+  return 1;
 }
 
 void db_logerror(const char *format, ...) {
@@ -158,6 +169,12 @@ sqlite3 *db_open(const char *pathname, int create) {
   sqlite3 *db = NULL;
   if (sqlite3_open_v2(pathname, &db, open_flags, NULL)) {
     db_logerror("failed to open sqlite database %s", pathname);
+    return NULL;
+  }
+
+  if (sqlite3_busy_handler(db, db_sqlite3_handle_busy, NULL)) {
+    db_logerror("failed to setup sqlite3 busy handler");
+    db_close(db);
     return NULL;
   }
 

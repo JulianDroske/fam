@@ -846,6 +846,7 @@ int main(int argc, const char **argv) {
   /* kill */
   if (sigaction(SIGTERM, &sighandler, NULL)) perror("sigaction(SIGTERM)");
 
+  srand((unsigned int) time(NULL));
   sqlite3_config(SQLITE_CONFIG_LOG, db_sqlite3_logger, NULL);
   setlinebuf(stdout);
 
