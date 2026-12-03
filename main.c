@@ -534,23 +534,24 @@ int main_show(int argc, const char **argv) {
       last_exe_id = q.exe_id; last_pkg_id = q.pkg_id;
 
       sqlite3_stmt *stmt = db_stmt(db,
-        "select file_exist, file_path, file_time_create, exe_id_create, exe_id_delete from file"
+        "select file_exist, file_path, file_time_create, exe_id_create, file_time_delete, exe_id_delete from file"
         "  where (not ?5 or file_exist = ?4) and"
+        "  (exe_id_create = ?1 or exe_id_delete = ?1) and"
         "  (not ?2 or exe_id_create = ?1) and (not ?3 or exe_id_delete = ?1);",
         "iiiii", q.exe_id, only_creation, only_deletion, filter_exist, has_filter_exist);
       if (!stmt) { main_log("failed to prepare sql query"); continue; }
       while (sqlite3_step(stmt) == SQLITE_ROW) {
         int exist, exe_id_create, exe_id_delete; const char *file_path;
-        int64_t time_create;
-        db_stmt_columns(stmt, "isIii",
-          &exist, &file_path, &time_create, &exe_id_create, &exe_id_delete);
+        int64_t time_create, time_delete;
+        db_stmt_columns(stmt, "isIiiii",
+          &exist, &file_path, &time_create, &exe_id_create, &time_delete, &exe_id_delete);
 
-        static char ops[4] = {}; char *o = ops;
+        printf("  ");
         if (q.exe_id == exe_id_create)
-          { *o++ = '+'; printf("(%s) ", timestamp_localstring(time_create)); }
-        if (q.exe_id == exe_id_delete) *o++ = '-';
-        *o++ = 0;
-        printf("%s %s%s\n", ops, file_path, exist? "": " (deleted)");
+          printf("+ (%s) ", timestamp_localstring(time_create));
+        if (q.exe_id == exe_id_delete)
+          printf("- (%s) ", timestamp_localstring(time_delete));
+        printf("%s%s\n", file_path, exist? "": " (deleted)");
       }
       sqlite3_finalize(stmt);
     }
