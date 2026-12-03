@@ -57,6 +57,25 @@ int db_mkfiledirs(const char *pathname) {
   return 1;
 }
 
+int db_stmt_step(sqlite3_stmt *stmt) {
+  int status = sqlite3_step(stmt);
+  if (status == SQLITE_ROW) return 1;
+  if (status != SQLITE_DONE)
+    db_logerror("sqlite_step: %s (%d)", sqlite3_errstr(status), status);
+  return 0;
+}
+
+int db_stmt_fini(sqlite3_stmt *stmt) {
+  if (sqlite3_stmt_busy(stmt))
+    while (db_stmt_step(stmt)) {};
+  int status = sqlite3_finalize(stmt);
+  if (status != SQLITE_OK) {
+    db_logerror("sqlite3_finalize: %s (%d)", sqlite3_errstr(status), status);
+    return 0;
+  }
+  return 1;
+}
+
 sqlite3_stmt *db_stmt_va(sqlite3 *db, const char *sql, const char *spec, va_list args) {
   sqlite3_stmt *stmt = NULL;
   if (sqlite3_prepare_v2(db, sql, -1, &stmt, NULL)) return NULL;
@@ -104,7 +123,7 @@ void db_stmt_columns(sqlite3_stmt *stmt, const char *spec, ...) {
 }
 
 int db_stmt_next(sqlite3_stmt *stmt, const char *spec, ...) {
-  if (sqlite3_step(stmt) != SQLITE_ROW) return 0;
+  if (!db_stmt_step(stmt)) return 0;
   va_list args; va_start(args, spec);
   db_stmt_columns_va(stmt, spec, args);
   va_end(args);
@@ -112,20 +131,20 @@ int db_stmt_next(sqlite3_stmt *stmt, const char *spec, ...) {
 }
 
 int db_stmt_next_or_fini(sqlite3_stmt *stmt, const char *spec, ...) {
-  if (sqlite3_step(stmt) == SQLITE_ROW) {
+  if (db_stmt_step(stmt)) {
     va_list args; va_start(args, spec);
     db_stmt_columns_va(stmt, spec, args);
     va_end(args);
     return 1;
   }
-  sqlite3_finalize(stmt);
+  db_stmt_fini(stmt);
   return 0;
 }
 
 int db_fini_query(sqlite3_stmt **stmt) {
   if (!stmt || !*stmt) return 0;
-  sqlite3_finalize(*stmt); *stmt = NULL;
-  return 1;
+  sqlite3_stmt *s = *stmt; *stmt = NULL;
+  return db_stmt_fini(s);
 }
 
 
@@ -190,42 +209,54 @@ sqlite3 *db_open(const char *pathname, int create) {
 }
 
 
+int db_exec(sqlite3 *db, const char *sql, const char *spec, ...) {
+  int rows = 1;
+  va_list args; va_start(args, spec);
+  sqlite3_stmt *stmt = db_stmt_va(db, sql, spec, args);
+  if (!stmt) return 0;
+  while (db_stmt_step(stmt)) ++rows;
+  if (!db_stmt_fini(stmt)) return 0;
+  return 1;
+}
+
 int db_eval_int_bystr(sqlite3 *db, const char *sql, const char *string) {
   int i = 0;
-  sqlite3_stmt *stmt;
+  sqlite3_stmt *stmt = NULL;
   if (!sqlite3_prepare_v2(db, sql, -1, &stmt, NULL)) {
     sqlite3_bind_text(stmt, 1, string, -1, NULL);
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-      if (i) db_logerror("db_eval_int_bystr: duplicated results received [%s]", sql);
-      i = sqlite3_column_int(stmt, 0);
+    while (db_stmt_step(stmt)) {
+      int val = sqlite3_column_int(stmt, 0);
+      if (i) db_logerror("db_eval_int_bystr: duplicated results (%d, %d) received [%s]",
+        i, val, sql);
+      i = val;
     }
-    sqlite3_finalize(stmt);
+    if (!db_stmt_fini(stmt)) return 0;
   }
   return i;
 }
 
 int db_eval_int(sqlite3 *db, const char *sql, const char *spec, ...) {
-  int i = 0;
+  int i = 0, final_ok = 0;
   va_list args; va_start(args, spec);
 
   sqlite3_stmt *stmt = db_stmt_va(db, sql, spec, args);
   if (stmt) {
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-      if (i) {
-        db_logerror("db_eval_int: duplicated results received [%s]", sql);
-        break;
-      }
-      i = sqlite3_column_int(stmt, 0);
+    while (db_stmt_step(stmt)) {
+      int val = sqlite3_column_int(stmt, 0);
+      if (i) db_logerror("db_eval_int: duplicated results (%d, %d) received [%s]",
+        i, val, sql);
+      i = val;
     }
-    sqlite3_finalize(stmt);
+    final_ok = db_stmt_fini(stmt);
   }
 
   va_end(args);
+  if (!final_ok) return 0;
   return i;
 }
 
 int db_eval(sqlite3 *db, const char *sql, const char *spec, ...) {
-  int has_row = 0;
+  int rows = 0, final_ok = 0;
   va_list args; va_start(args, spec);
 
   sqlite3_stmt *stmt = db_stmt_va(db, sql, spec, args);
@@ -233,13 +264,14 @@ int db_eval(sqlite3 *db, const char *sql, const char *spec, ...) {
     const char *out_spec = va_arg(args, const char *);
 
     /* only runs once so no need to reset args */
-    if (sqlite3_step(stmt) == SQLITE_ROW)
-      { db_stmt_columns_va(stmt, out_spec, args); has_row = 1; }
-    sqlite3_finalize(stmt);
+    if (db_stmt_step(stmt))
+      { db_stmt_columns_va(stmt, out_spec, args); ++rows; }
+    final_ok = db_stmt_fini(stmt);
   }
 
   va_end(args);
-  return has_row;
+  if (!final_ok) return 0;
+  return rows;
 }
 
 /* transactions */
@@ -318,12 +350,12 @@ int db_del_pkg_updateexe(sqlite3 *db, int pkg_id) {
 
 /* exe */
 
-int db_find_exe_bypth(sqlite3 *db, const char *exe_path) {
+int db_find_exe_bypath(sqlite3 *db, const char *exe_path) {
   return db_eval_int_bystr(db, "select exe_id from exe where exe_path = ?;", exe_path);
 }
 
 int db_add_exe(sqlite3 *db, const char *pathname) {
-  int exe_id = db_find_exe_bypth(db, pathname);
+  int exe_id = db_find_exe_bypath(db, pathname);
   if (!exe_id) exe_id = db_eval_int_bystr(db, "insert into exe(exe_path, exe_exist, exe_ignored, pkg_id) values(?, true, false, null) returning exe_id;", pathname);
   return exe_id;
 }
@@ -372,7 +404,7 @@ int db_del_exefile_byexe(sqlite3 *db, int exe_id) {
 }
 
 int db_del_exefile_byexepath(sqlite3 *db, const char *pathname) {
-  int exe_id = db_find_exe_bypth(db, pathname);
+  int exe_id = db_find_exe_bypath(db, pathname);
   if (exe_id) return db_del_exefile_byexe(db, exe_id);
   return 0;
 }
