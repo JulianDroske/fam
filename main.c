@@ -103,6 +103,7 @@ void print_help() {
     "                            available: apk, dpkg" "\n"
     "\n"
     "commands & options:" "\n"
+    "| h, help                   show this help and exit" "\n"
     "| m, monitor [dir...]       monitor file changes and save to database" "\n"
     "                            defaults to monitoring all dirs (/)" "\n"
     "    -l, --log, -n, --dry-run  - dry run, print without opening database" "\n"
@@ -185,6 +186,8 @@ int main_context_fini(struct main_context *ctx) {
   return 1;
 }
 
+
+int main_help(int argc, const char **argv) { print_help(); return 0; }
 
 int main_monitor(int argc, const char **argv) {
   const char **opt_dryrun = NULL, **opt_operations = NULL,
@@ -830,6 +833,7 @@ struct main_command {
   int (*func)(int argc, const char **argv);
   int manual_init;
 } commands[] = {
+  { "help", 'h', main_help, 1 },
   { "monitor", 'm', main_monitor, 1 },
   { "config", 'c', main_config },
   { "list", 'l', main_list },
