@@ -530,7 +530,7 @@ int main_show(int argc, const char **argv) {
       else {
         if (last_exe_id != q.exe_id) {
           printf("\n%s", q.exe_path);
-          if (pkg_name) printf(" [%s:%s]", q.pm_name, q.pkg_name);
+          if (q.pkg_name) printf(" [%s:%s]", q.pm_name, q.pkg_name);
           puts(":");
         }
       }
