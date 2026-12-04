@@ -485,6 +485,26 @@ int db_del_file(sqlite3 *db, const char *pathname) {
   return db_eval_int_bystr(db, "delete from file where file_path = ? returning rowid;", pathname) > 0;
 }
 
+// int db_del_file_byexe(sqlite3 *db, int exe_id) {
+//   return db_eval_int(db,
+//     "delete from file where exe_id_create = ?1 or exe_id_delete = ?1;",
+//     "i", exe_id);
+// }
+
+int db_del_fileexepkg_bypkg(sqlite3 *db, int pkg_id) {
+  return db_exec(db,
+    "create temp table temp.del_file_bypkg as"
+    "  select file_path from file"
+    "    left join exe on exe.exe_id = file.exe_id_create or exe.exe_id = file.exe_id_delete"
+    "    left join pkg on pkg.pkg_id = exe.pkg_id"
+    "    where coalesce(pkg.pkg_id, 0) = ?1;"
+    "delete from file where file_path in del_file_bypkg;"
+    "drop table temp.del_file_bypkg;"
+    "delete from exe where pkg_id = ?1;"
+    "delete from pkg where pkg_id = ?1;",
+    "i", pkg_id);
+}
+
 
 struct db_fileexepkgpm_all_query {
   struct { int include_nonexist; } args;

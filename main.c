@@ -683,24 +683,8 @@ int main_forget(int argc, const char **argv) {
       if (!pkg_id)
         { main_log("failed to find package: %s", pkg); continue; }
 
-      struct db_exe_bypkg_query q = {
-        .args = { .pkg_id = pkg_id },
-      };
-      int error = 0;
-      while (main_running && db_query_exe_bypkg(db, &q)) {
-        if (!db_del_exefile_byexe(db, q.exe_id)) {
-          main_log("failed to delete record of exe %d", q.exe_id);
-          error = 1; break;
-        }
-      }
-      if (!db_fini_query(&q.stmt)) {
-        main_log("failed to fetch exe list with pkg id %d", pkg_id);
-        continue;
-      }
-      if (error) continue;
-
-      if (!db_del_pkg_updateexe(db, pkg_id))
-        main_log("failed to delete record of pkg %s", pkg);
+      if (!db_del_fileexepkg_bypkg(db, pkg_id))
+        main_log("failed to delete records of package: %s (%d)", pkg, pkg_id);
     }
   }
   else {
